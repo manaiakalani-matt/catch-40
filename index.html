@@ -1,0 +1,531 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Catch 40">
+<meta name="theme-color" content="#07080c">
+<meta name="description" content="Catch 40 darts checkout practice: finish 61 to 100 in six darts or fewer.">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<link rel="manifest" href="manifest.webmanifest">
+<title>Catch 40</title>
+<style>
+:root{
+  --bg:#07080c; --panel:#11131b; --panel2:#181b26; --line:#262a38;
+  --text:#f4f1ea; --dim:#8a8fa3;
+  --red:#ff2e4d; --green:#19e68c; --gold:#ffc83d; --blue:#3db8ff;
+  --p3:#19e68c; --p2:#3db8ff; --p1:#ffc83d; --p0:#ff2e4d;
+  --safe-t:env(safe-area-inset-top); --safe-b:env(safe-area-inset-bottom);
+}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;overflow:hidden;background:var(--bg);color:var(--text);
+  font-family:-apple-system,BlinkMacSystemFont,"SF Pro Display","Segoe UI",Roboto,sans-serif;
+  -webkit-user-select:none;user-select:none;touch-action:manipulation;overscroll-behavior:none}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;touch-action:manipulation}
+.num{font-variant-numeric:tabular-nums}
+
+/* backdrop: faint dartboard rings */
+body::before{content:"";position:fixed;inset:-20%;pointer-events:none;opacity:.5;
+  background:
+   radial-gradient(circle at 50% 38%, rgba(255,46,77,.18) 0 6%, transparent 6.4%),
+   repeating-radial-gradient(circle at 50% 38%, transparent 0 7%, rgba(255,255,255,.035) 7% 7.3%),
+   radial-gradient(circle at 50% 38%, rgba(25,230,140,.10), transparent 55%);}
+
+.screen{position:fixed;inset:0;display:none;flex-direction:column;
+  padding:calc(var(--safe-t) + 10px) 16px calc(var(--safe-b) + 12px)}
+.screen.on{display:flex}
+
+/* ---------- HOME ---------- */
+#home{justify-content:space-between;align-items:stretch}
+.brand{text-align:center;margin-top:4vh}
+.brand .kicker{letter-spacing:.42em;font-size:12px;color:var(--dim);font-weight:700}
+.logo{font-weight:900;line-height:.82;letter-spacing:-.04em;margin-top:10px}
+.logo .w{display:block;font-size:min(24vw,120px)}
+.logo .n{display:block;font-size:min(46vw,230px);
+  background:linear-gradient(180deg,#fff 0%,#ffd0d8 35%,var(--red) 100%);
+  -webkit-background-clip:text;background-clip:text;color:transparent;
+  filter:drop-shadow(0 0 28px rgba(255,46,77,.45))}
+.tag{margin-top:14px;color:var(--dim);font-size:15px}
+.tag b{color:var(--text)}
+.bestcard{display:flex;justify-content:center;gap:28px;margin-top:3vh}
+.bestcard div{text-align:center}
+.bestcard .v{font-size:34px;font-weight:900}
+.bestcard .l{font-size:11px;letter-spacing:.2em;color:var(--dim);font-weight:700;margin-top:2px}
+.menu{display:flex;flex-direction:column;gap:10px}
+.btn{height:60px;border-radius:18px;font-weight:800;font-size:18px;letter-spacing:.02em;
+  background:var(--panel2);border:1px solid var(--line);transition:transform .08s}
+.btn:active{transform:scale(.97)}
+.btn.primary{background:linear-gradient(180deg,#ff4862,#d9102f);border:0;
+  box-shadow:0 10px 30px -8px rgba(255,46,77,.7), inset 0 1px 0 rgba(255,255,255,.3);font-size:20px}
+.btn.go{background:linear-gradient(180deg,#2af29a,#0fb56b);color:#03140b;border:0;
+  box-shadow:0 10px 30px -8px rgba(25,230,140,.6)}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+
+/* ---------- GAME ---------- */
+#game{gap:10px}
+.topbar{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.iconbtn{width:44px;height:44px;border-radius:14px;background:var(--panel);border:1px solid var(--line);
+  display:grid;place-items:center;font-size:18px;color:var(--dim)}
+.iconbtn:active{transform:scale(.94)}
+.stat{text-align:center;min-width:64px}
+.stat .v{font-size:26px;font-weight:900;line-height:1}
+.stat .l{font-size:10px;letter-spacing:.18em;color:var(--dim);font-weight:700;margin-top:4px}
+#pace.up{color:var(--green)} #pace.down{color:var(--red)}
+
+.strip{display:grid;grid-template-columns:repeat(20,1fr);gap:3px}
+.strip i{height:7px;border-radius:3px;background:#1d2030;transition:background .25s}
+.strip i.cur{background:#fff;box-shadow:0 0 8px #fff}
+.strip i.s3{background:var(--p3)} .strip i.s2{background:var(--p2)}
+.strip i.s1{background:var(--p1)} .strip i.s0{background:var(--p0)}
+
+.stage{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;
+  position:relative;min-height:0}
+.ring{position:relative;width:min(64vw,34vh,300px);aspect-ratio:1;border-radius:50%;
+  display:grid;place-items:center;
+  background:radial-gradient(circle,#161925 0 58%,transparent 59%),
+    conic-gradient(from -9deg,var(--red) 0 18deg,#0c0d12 18deg 36deg,var(--green) 36deg 54deg,#0c0d12 54deg 72deg,
+      var(--red) 72deg 90deg,#0c0d12 90deg 108deg,var(--green) 108deg 126deg,#0c0d12 126deg 144deg,
+      var(--red) 144deg 162deg,#0c0d12 162deg 180deg,var(--green) 180deg 198deg,#0c0d12 198deg 216deg,
+      var(--red) 216deg 234deg,#0c0d12 234deg 252deg,var(--green) 252deg 270deg,#0c0d12 270deg 288deg,
+      var(--red) 288deg 306deg,#0c0d12 306deg 324deg,var(--green) 324deg 342deg,#0c0d12 342deg 360deg);
+  box-shadow:0 0 0 2px #2a2e3e,0 0 60px -10px rgba(255,46,77,.35);}
+.ring::after{content:"";position:absolute;inset:6%;border-radius:50%;border:2px solid rgba(255,255,255,.06)}
+.target{font-size:min(30vw,17vh,150px);font-weight:900;letter-spacing:-.05em;line-height:1;
+  text-shadow:0 0 30px rgba(255,255,255,.25);position:relative;z-index:1}
+.target.pop{animation:pop .35s cubic-bezier(.2,1.6,.4,1)}
+@keyframes pop{0%{transform:scale(.6);opacity:0}100%{transform:scale(1);opacity:1}}
+.route{display:flex;gap:8px;margin-top:2.2vh;flex-wrap:wrap;justify-content:center}
+.route span{padding:7px 13px;border-radius:999px;background:var(--panel2);border:1px solid var(--line);
+  font-weight:800;font-size:17px;letter-spacing:.03em}
+.route span.d{border-color:rgba(25,230,140,.5);color:var(--green)}
+.route span.t{border-color:rgba(255,46,77,.45);color:#ff8597}
+.route span.b{border-color:rgba(255,200,61,.5);color:var(--gold)}
+.routehint{font-size:11px;letter-spacing:.22em;color:var(--dim);font-weight:700;margin-top:8px}
+
+.flash{position:absolute;top:8%;left:50%;transform:translateX(-50%);font-weight:900;font-size:40px;
+  pointer-events:none;opacity:0}
+.flash.go{animation:flash .8s ease-out}
+@keyframes flash{0%{opacity:0;transform:translate(-50%,10px) scale(.8)}20%{opacity:1;transform:translate(-50%,0) scale(1.1)}
+  100%{opacity:0;transform:translate(-50%,-40px) scale(1)}}
+
+.pad{display:grid;grid-template-columns:repeat(6,1fr);gap:8px}
+.k{height:min(11.5vh,82px);border-radius:18px;background:var(--panel2);border:1px solid var(--line);
+  display:flex;flex-direction:column;align-items:center;justify-content:center;transition:transform .07s,filter .07s}
+.k:active{transform:scale(.95);filter:brightness(1.25)}
+.k .a{font-size:30px;font-weight:900;line-height:1}
+.k .b{font-size:11px;font-weight:800;letter-spacing:.12em;margin-top:5px;opacity:.85}
+.k.k2{grid-column:span 3;background:linear-gradient(160deg,#18e88d,#0a9c5b);color:#03140b;border:0;
+  box-shadow:0 8px 26px -10px rgba(25,230,140,.8)}
+.k.k3{grid-column:span 3;background:linear-gradient(160deg,#5cc6ff,#1a7fd1);color:#03111d;border:0;box-shadow:0 8px 26px -10px rgba(61,184,255,.7)}
+.k.k1{grid-column:span 2;background:linear-gradient(160deg,#3a3220,#272214);border-color:rgba(255,200,61,.35);color:var(--gold)}
+.k.k0{grid-column:span 4;background:linear-gradient(160deg,#3b1219,#250a0f);border-color:rgba(255,46,77,.45);color:#ff6b80}
+.k.undo{grid-column:span 2;color:var(--dim)}
+.k.undo:disabled{opacity:.35}
+.dartlbl{font-size:10px;letter-spacing:.24em;color:var(--dim);font-weight:700;text-align:center;margin-bottom:-2px}
+
+/* ---------- END ---------- */
+#end{gap:12px}
+.endhead{text-align:center;margin-top:1vh}
+.endhead .l{font-size:12px;letter-spacing:.3em;color:var(--dim);font-weight:800}
+.big{font-size:min(30vw,18vh,140px);font-weight:900;letter-spacing:-.05em;line-height:.95}
+.big small{font-size:.28em;color:var(--dim);letter-spacing:0;font-weight:800}
+.badge{display:inline-block;margin-top:6px;padding:6px 14px;border-radius:999px;font-weight:900;font-size:13px;
+  letter-spacing:.14em;background:var(--gold);color:#1a1200;box-shadow:0 0 24px rgba(255,200,61,.6);
+  animation:pulse 1.4s infinite}
+@keyframes pulse{50%{box-shadow:0 0 6px rgba(255,200,61,.3)}}
+.grade{color:var(--dim);font-weight:700;margin-top:6px;font-size:15px}
+.kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.kpi{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:10px 4px;text-align:center}
+.kpi .v{font-size:22px;font-weight:900}
+.kpi .l{font-size:9.5px;letter-spacing:.14em;color:var(--dim);font-weight:800;margin-top:3px}
+.heat{display:grid;grid-template-columns:repeat(8,1fr);gap:5px;flex:1;min-height:0;align-content:center}
+.heat div{aspect-ratio:1.35;border-radius:9px;display:grid;place-items:center;font-weight:900;font-size:15px;
+  background:#1a1d29;color:#fff}
+.heat .s3{background:var(--p3);color:#03140b}.heat .s2{background:var(--p2);color:#03111d}
+.heat .s1{background:var(--p1);color:#1a1200}.heat .s0{background:#3b1219;color:#ff6b80}
+.legend{display:flex;justify-content:center;gap:14px;font-size:11px;color:var(--dim);font-weight:700}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+.saved{text-align:center;color:var(--green);font-weight:800;height:60px;display:grid;place-items:center;
+  border-radius:18px;border:1px dashed rgba(25,230,140,.4)}
+
+/* ---------- SHEETS ---------- */
+.sheet{position:fixed;inset:0;display:none;z-index:10;background:rgba(0,0,0,.6);
+  -webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);align-items:flex-end}
+.sheet.on{display:flex}
+.sheet.top{align-items:flex-start}
+.sheet.top .card{border-radius:0 0 26px 26px;border-top:0;border-bottom:1px solid var(--line);padding-top:calc(var(--safe-t) + 18px);padding-bottom:18px;animation:down .25s ease-out}
+@keyframes down{from{transform:translateY(-40px);opacity:0}}
+.card{width:100%;max-height:88%;display:flex;flex-direction:column;background:#0f1118;border-top:1px solid var(--line);
+  border-radius:26px 26px 0 0;padding:18px 18px calc(var(--safe-b) + 16px);animation:up .25s ease-out}
+@keyframes up{from{transform:translateY(40px);opacity:0}}
+.card h2{font-size:24px;font-weight:900;letter-spacing:-.01em;margin-bottom:12px;display:flex;justify-content:space-between;align-items:center}
+.card .body{overflow:auto;-webkit-overflow-scrolling:touch;flex:1;min-height:0}
+.card p,.card li{color:#c9ccd8;line-height:1.45;font-size:15px}
+.card ul{padding-left:18px;margin:6px 0 12px}
+.pts{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;margin:10px 0 14px;font-weight:700}
+.pts b{font-weight:900}
+.lb{list-style:none;padding:0}
+.lb li{display:grid;grid-template-columns:30px 1fr auto;align-items:center;gap:10px;padding:12px 4px;border-bottom:1px solid #1c1f2b}
+.lb .r{color:var(--dim);font-weight:900}
+.lb .nm{font-weight:800;color:var(--text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lb .dt{font-size:12px;color:var(--dim);font-weight:600}
+.lb .sc{font-size:24px;font-weight:900;color:var(--text)}
+.lb li:first-child .sc{color:var(--gold)}
+.lb li.me{background:rgba(25,230,140,.08);border-radius:10px}
+.empty{color:var(--dim);text-align:center;padding:30px 0}
+input.name{width:100%;height:58px;border-radius:16px;border:1px solid var(--line);background:var(--panel2);
+  color:var(--text);font:inherit;font-size:20px;font-weight:800;padding:0 16px;outline:none;-webkit-user-select:text;user-select:text}
+input.name:focus{border-color:var(--green)}
+.x{font-size:16px;color:var(--dim);width:36px;height:36px;border-radius:12px;background:var(--panel2)}
+.toggle{display:flex;justify-content:space-between;align-items:center;padding:14px 0;border-bottom:1px solid #1c1f2b;font-weight:700}
+.sw{width:52px;height:32px;border-radius:99px;background:#2a2e3e;position:relative;transition:background .2s}
+.sw::after{content:"";position:absolute;top:3px;left:3px;width:26px;height:26px;border-radius:50%;background:#fff;transition:transform .2s}
+.sw.on{background:var(--green)} .sw.on::after{transform:translateX(20px)}
+
+/* landscape / desktop: keep it phone-shaped */
+@media (min-width:600px){ .screen,.card{max-width:460px;margin:0 auto} .sheet{justify-content:center} }
+@media (max-height:620px){ .k{height:56px} .brand{margin-top:0} .route span{font-size:15px;padding:5px 10px} .routehint{display:none}}
+</style>
+</head>
+<body>
+
+<!-- HOME -->
+<section id="home" class="screen on">
+  <div class="brand">
+    <div class="kicker">DARTS CHECKOUT TRAINER</div>
+    <div class="logo"><span class="w">CATCH</span><span class="n">40</span></div>
+    <div class="tag">Finish <b>61 → 100</b>. Six darts each. <b>120</b> max.</div>
+    <div class="bestcard">
+      <div><div class="v num" id="hBest">–</div><div class="l">BEST</div></div>
+      <div><div class="v num" id="hAvg">–</div><div class="l">AVG</div></div>
+      <div><div class="v num" id="hGames">0</div><div class="l">SAVED</div></div>
+    </div>
+  </div>
+  <div class="menu">
+    <button class="btn go" id="bResume" style="display:none">Continue · <span id="resumeInfo"></span></button>
+    <button class="btn primary" id="bPlay">New game</button>
+    <div class="row2">
+      <button class="btn" id="bBoard">🏆 Leaderboard</button>
+      <button class="btn" id="bRules">How to play</button>
+    </div>
+    <button class="btn" id="bSettings" style="height:46px;font-size:15px;color:var(--dim)">⚙︎ Settings</button>
+  </div>
+</section>
+
+<!-- GAME -->
+<section id="game" class="screen">
+  <div class="topbar">
+    <button class="iconbtn" id="bQuit" aria-label="Menu">✕</button>
+    <div class="stat"><div class="v num" id="gIdx">1/40</div><div class="l">TARGET</div></div>
+    <div class="stat"><div class="v num" id="gScore">0</div><div class="l">POINTS</div></div>
+    <div class="stat"><div class="v num" id="pace">–</div><div class="l">VS BEST</div></div>
+  </div>
+  <div class="strip" id="strip"></div>
+  <div class="stage">
+    <div class="flash" id="flash"></div>
+    <div class="ring"><div class="target num" id="target">61</div></div>
+    <div class="route" id="route"></div>
+    <div class="routehint" id="routeHint">SUGGESTED ROUTE</div>
+  </div>
+  <div class="dartlbl">DARTS TO CHECK OUT</div>
+  <div class="pad">
+    <button class="k k2" data-d="2"><span class="a">2</span><span class="b">+3 PTS</span></button>
+    <button class="k k3" data-d="3"><span class="a">3</span><span class="b">+2 PTS</span></button>
+    <button class="k k1" data-d="4"><span class="a">4</span><span class="b">+1</span></button>
+    <button class="k k1" data-d="5"><span class="a">5</span><span class="b">+1</span></button>
+    <button class="k k1" data-d="6"><span class="a">6</span><span class="b">+1</span></button>
+    <button class="k k0" data-d="0"><span class="a">✕</span><span class="b">MISSED · 0</span></button>
+    <button class="k undo" id="bUndo"><span class="a" style="font-size:24px">↶</span><span class="b">UNDO</span></button>
+  </div>
+</section>
+
+<!-- END -->
+<section id="end" class="screen">
+  <div class="endhead">
+    <div class="l">FINAL SCORE</div>
+    <div class="big num"><span id="eScore">0</span><small>/120</small></div>
+    <div id="eBadge"></div>
+    <div class="grade" id="eGrade"></div>
+  </div>
+  <div class="kpis">
+    <div class="kpi"><div class="v num" id="eHit">0</div><div class="l">CHECKED</div></div>
+    <div class="kpi"><div class="v num" id="e2">0</div><div class="l">2-DART</div></div>
+    <div class="kpi"><div class="v num" id="ePct">0%</div><div class="l">HIT RATE</div></div>
+    <div class="kpi"><div class="v num" id="eAvg">–</div><div class="l">AVG DARTS</div></div>
+  </div>
+  <div class="heat" id="heat"></div>
+  <div class="legend"><span><i style="background:var(--p3)"></i>2 darts</span><span><i style="background:var(--p2)"></i>3</span><span><i style="background:var(--p1)"></i>4–6</span><span><i style="background:#3b1219"></i>miss</span></div>
+  <div id="saveArea"></div>
+  <div class="row2">
+    <button class="btn" id="bHome">Menu</button>
+    <button class="btn primary" id="bAgain" style="font-size:18px">Play again</button>
+  </div>
+</section>
+
+<!-- SHEETS -->
+<div class="sheet" id="sheet"><div class="card" id="card"></div></div>
+
+<script>
+(() => {
+const START = 61, END = 100, N = END - START + 1;
+const ROUTES = {61:"T15 D8",62:"T10 D16",63:"T13 D12",64:"T16 D8",65:"T19 D4",66:"T10 D18",67:"T17 D8",68:"T20 D4",
+69:"T19 D6",70:"T18 D8",71:"T13 D16",72:"T16 D12",73:"T19 D8",74:"T14 D16",75:"T17 D12",76:"T20 D8",77:"T19 D10",
+78:"T18 D12",79:"T19 D11",80:"T20 D10",81:"T19 D12",82:"BULL D16",83:"T17 D16",84:"T20 D12",85:"T15 D20",86:"T18 D16",
+87:"T17 D18",88:"T20 D14",89:"T19 D16",90:"T20 D15",91:"T17 D20",92:"T20 D16",93:"T19 D18",94:"T18 D20",95:"T19 D19",
+96:"T20 D18",97:"T19 D20",98:"T20 D19",99:"T19 10 D16",100:"T20 D20"};
+const pts = d => d === 2 ? 3 : d === 3 ? 2 : d >= 4 ? 1 : 0;
+
+// ---------- storage ----------
+const LS = {
+  get(k, f){ try{ const v = localStorage.getItem("c40." + k); return v == null ? f : JSON.parse(v); }catch(e){ return f; } },
+  set(k, v){ try{ localStorage.setItem("c40." + k, JSON.stringify(v)); }catch(e){} },
+  del(k){ try{ localStorage.removeItem("c40." + k); }catch(e){} }
+};
+let scores = LS.get("scores", []);           // [{name,score,date,res}]
+let settings = Object.assign({sound:true, routes:true}, LS.get("settings", {}));
+let game = LS.get("game", null);             // {res:[], saved:false, id}
+
+const $ = id => document.getElementById(id);
+const show = id => { document.querySelectorAll(".screen").forEach(s => s.classList.toggle("on", s.id === id)); };
+
+// ---------- sound ----------
+let ac;
+function beep(freqs, dur = .09, type = "triangle", vol = .14){
+  if (!settings.sound) return;
+  try{
+    ac = ac || new (window.AudioContext || window.webkitAudioContext)();
+    if (ac.state === "suspended") ac.resume();
+    freqs.forEach((f, i) => {
+      const o = ac.createOscillator(), g = ac.createGain(), t = ac.currentTime + i * dur * .9;
+      o.type = type; o.frequency.value = f;
+      g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + .01);
+      g.gain.exponentialRampToValueAtTime(.0001, t + dur * 1.6);
+      o.connect(g).connect(ac.destination); o.start(t); o.stop(t + dur * 1.7);
+    });
+  }catch(e){}
+}
+const SFX = {3:()=>beep([660,880,1320],.08), 2:()=>beep([660,990],.08), 1:()=>beep([620],.1), 0:()=>beep([180,120],.14,"sawtooth",.09), undo:()=>beep([400],.06)};
+const buzz = ms => { try{ navigator.vibrate && navigator.vibrate(ms); }catch(e){} };
+
+// ---------- helpers ----------
+const sum = a => a.reduce((s, d) => s + pts(d), 0);
+const best = () => scores.length ? scores.reduce((b, s) => s.score > b.score ? s : b) : null;
+const fmtDate = t => new Date(t).toLocaleDateString(undefined, {day:"numeric", month:"short", year:"2-digit"});
+function grade(s){
+  if (s >= 90) return "Pro-tour finishing. Ridiculous.";
+  if (s >= 75) return "Elite. County-level checkouts.";
+  if (s >= 60) return "Strong. You'd scare the league.";
+  if (s >= 45) return "Solid pub-league finishing.";
+  if (s >= 30) return "Getting there — keep drilling doubles.";
+  return "Every pro started here. Go again.";
+}
+
+// ---------- home ----------
+function renderHome(){
+  const b = best();
+  $("hBest").textContent = b ? b.score : "–";
+  $("hAvg").textContent = scores.length ? Math.round(scores.reduce((s, x) => s + x.score, 0) / scores.length) : "–";
+  $("hGames").textContent = scores.length;
+  const live = game && !game.done && game.res.length > 0;
+  $("bResume").style.display = live ? "" : "none";
+  if (live) $("resumeInfo").textContent = `${START + game.res.length} · ${sum(game.res)} pts`;
+  show("home");
+}
+
+// ---------- game ----------
+const strip = $("strip");
+for (let i = 0; i < N; i++) strip.appendChild(document.createElement("i"));
+
+function newGame(){ game = {res: [], done: false, saved: false, id: Date.now()}; LS.set("game", game); renderGame(true); show("game"); }
+
+function renderGame(anim){
+  const i = game.res.length, n = START + i;
+  $("gIdx").textContent = `${Math.min(i + 1, N)}/${N}`;
+  $("gScore").textContent = sum(game.res);
+  [...strip.children].forEach((c, k) => {
+    c.className = k < i ? "s" + pts(game.res[k]) : k === i ? "cur" : "";
+  });
+  const t = $("target"); t.textContent = n;
+  if (anim){ t.classList.remove("pop"); void t.offsetWidth; t.classList.add("pop"); }
+  const r = $("route"); r.innerHTML = "";
+  if (settings.routes){
+    ROUTES[n].split(" ").forEach(p => {
+      const s = document.createElement("span");
+      s.className = p[0] === "D" ? "d" : p[0] === "T" ? "t" : p === "BULL" ? "b" : "";
+      s.textContent = p; r.appendChild(s);
+    });
+  }
+  $("routeHint").style.visibility = settings.routes ? "" : "hidden";
+  const b = best(), pace = $("pace");
+  if (b && i > 0){
+    const d = sum(game.res) - sum(b.res.slice(0, i));
+    pace.textContent = (d > 0 ? "+" : "") + d; pace.className = "v num " + (d > 0 ? "up" : d < 0 ? "down" : "");
+  } else { pace.textContent = "–"; pace.className = "v num"; }
+  $("bUndo").disabled = i === 0;
+}
+
+function flash(txt, color){
+  const f = $("flash"); f.textContent = txt; f.style.color = color;
+  f.classList.remove("go"); void f.offsetWidth; f.classList.add("go");
+}
+
+function record(d){
+  if (!game || game.done) return;
+  game.res.push(d);
+  const p = pts(d);
+  SFX[p](); buzz(p === 3 ? [20, 40, 20] : 15);
+  flash(p ? "+" + p : "MISS", ["#ff2e4d", "#ffc83d", "#3db8ff", "#19e68c"][p]);
+  if (game.res.length >= N){ game.done = true; LS.set("game", game); setTimeout(showEnd, 350); return; }
+  LS.set("game", game); renderGame(true);
+}
+
+document.querySelectorAll(".k[data-d]").forEach(b => b.addEventListener("click", () => record(+b.dataset.d)));
+$("bUndo").addEventListener("click", () => { if (game.res.length){ game.res.pop(); SFX.undo(); LS.set("game", game); renderGame(true); } });
+$("bQuit").addEventListener("click", () => { LS.set("game", game); renderHome(); });
+
+// ---------- end ----------
+function showEnd(quiet){
+  const res = game.res, s = sum(res);
+  const hits = res.filter(d => d > 0), prev = best();
+  $("eScore").textContent = s;
+  $("eHit").textContent = hits.length;
+  $("e2").textContent = res.filter(d => d === 2).length;
+  $("ePct").textContent = Math.round(hits.length / N * 100) + "%";
+  $("eAvg").textContent = hits.length ? (hits.reduce((a, b) => a + b, 0) / hits.length).toFixed(1) : "–";
+  $("eGrade").textContent = grade(s);
+  const isBest = !prev || s > prev.score;
+  $("eBadge").innerHTML = isBest && s > 0 && !game.saved ? '<span class="badge">NEW PERSONAL BEST</span>' : "";
+  const h = $("heat"); h.innerHTML = "";
+  res.forEach((d, k) => { const c = document.createElement("div"); c.className = "s" + pts(d); c.textContent = START + k; h.appendChild(c); });
+  renderSaveArea();
+  show("end");
+  if (!quiet && isBest && s > 0 && !game.saved){ beep([523,659,784,1047],.12); confetti(); }
+}
+
+function renderSaveArea(){
+  const a = $("saveArea");
+  if (game.saved){ a.innerHTML = '<div class="saved">✓ Saved to leaderboard</div>'; return; }
+  a.innerHTML = '<button class="btn go" id="bSave" style="width:100%">🏆 Save score</button>';
+  $("bSave").addEventListener("click", openSave);
+}
+
+function openSave(){
+  const last = LS.get("lastName", "");
+  openSheet(`<h2>Save score <button class="x" data-close>✕</button></h2>
+    <p style="margin-bottom:12px">${sum(game.res)} points. Who threw it?</p>
+    <input class="name" id="nm" maxlength="16" placeholder="Your name" value="${esc(last)}" autocomplete="off" autocapitalize="words" enterkeyhint="done">
+    <button class="btn go" id="bSaveGo" style="width:100%;margin-top:12px">Save</button>`, true);
+  const nm = $("nm");
+  setTimeout(() => { nm.focus(); nm.select(); }, 250);
+  const go = () => {
+    const name = nm.value.trim() || "Player";
+    LS.set("lastName", name);
+    scores.push({name, score: sum(game.res), date: Date.now(), res: game.res.slice(), id: game.id});
+    scores.sort((a, b) => b.score - a.score || a.date - b.date);
+    scores = scores.slice(0, 50);
+    LS.set("scores", scores);
+    game.saved = true; LS.set("game", game);
+    closeSheet(); renderSaveArea(); openBoard(game.id);
+  };
+  $("bSaveGo").addEventListener("click", go);
+  nm.addEventListener("keydown", e => { if (e.key === "Enter"){ e.preventDefault(); go(); } });
+}
+
+$("bHome").addEventListener("click", () => { game = null; LS.del("game"); renderHome(); });
+$("bAgain").addEventListener("click", newGame);
+
+// ---------- sheets ----------
+const sheet = $("sheet"), card = $("card");
+function openSheet(html, top){ card.innerHTML = html; sheet.classList.toggle("top", !!top); sheet.classList.add("on");
+  card.querySelectorAll("[data-close]").forEach(b => b.addEventListener("click", closeSheet)); }
+function closeSheet(){ sheet.classList.remove("on"); document.activeElement && document.activeElement.blur(); }
+sheet.addEventListener("click", e => { if (e.target === sheet) closeSheet(); });
+const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+
+function openBoard(hl){
+  const rows = scores.slice(0, 20).map((s, i) =>
+    `<li class="${s.id === hl ? "me" : ""}"><span class="r">${i + 1}</span>
+     <span><div class="nm">${esc(s.name)}</div><div class="dt">${fmtDate(s.date)} · ${s.res.filter(d => d === 2).length} two-darters</div></span>
+     <span class="sc num">${s.score}</span></li>`).join("");
+  openSheet(`<h2>🏆 Leaderboard <button class="x" data-close>✕</button></h2>
+    <div class="body">${rows ? `<ul class="lb">${rows}</ul>` : '<div class="empty">No saved scores yet.<br>Finish a game and hit <b>Save score</b>.</div>'}</div>
+    ${scores.length ? '<button class="btn" id="bClear" style="margin-top:12px;height:46px;font-size:14px;color:var(--dim)">Clear leaderboard</button>' : ""}`);
+  const c = $("bClear");
+  if (c) c.addEventListener("click", () => {
+    if (c.dataset.sure){ scores = []; LS.set("scores", scores); closeSheet(); renderHome(); }
+    else { c.dataset.sure = 1; c.textContent = "Tap again to delete all scores"; c.style.color = "var(--red)"; }
+  });
+}
+
+function openRules(){
+  openSheet(`<h2>How to play <button class="x" data-close>✕</button></h2><div class="body">
+    <p>Work through every checkout from <b>61 to 100</b> — 40 targets. You get <b>six darts</b> (two visits) to finish each one on a double.</p>
+    <div class="pts">
+      <b style="color:var(--p3)">3 pts</b><span>Checked out in 2 darts</span>
+      <b style="color:var(--p2)">2 pts</b><span>Checked out in 3 darts</span>
+      <b style="color:var(--p1)">1 pt</b><span>Checked out in 4–6 darts</span>
+      <b style="color:var(--p0)">0 pts</b><span>Not finished in 6</span>
+    </div>
+    <p>Bust (below zero or leaving 1) and the rest of that visit is gone. Maximum score is <b>120</b>.</p>
+    <p style="margin-top:10px">After each target, tap how many darts it took. Your game saves itself as you go, so you can leave and continue later. At the end, save the score only if you want it on the leaderboard.</p>
+    <p style="margin-top:10px;color:var(--dim)">The suggested route is one standard way to finish — use your own if you prefer.</p>
+  </div>`);
+}
+
+function openSettings(){
+  openSheet(`<h2>Settings <button class="x" data-close>✕</button></h2>
+    <div class="toggle">Sound effects <button class="sw ${settings.sound ? "on" : ""}" data-k="sound"></button></div>
+    <div class="toggle">Show suggested routes <button class="sw ${settings.routes ? "on" : ""}" data-k="routes"></button></div>
+    <p style="margin-top:14px;color:var(--dim);font-size:13px">Tip: in Safari tap Share → <b>Add to Home Screen</b> to play full-screen. Scores are stored on this device.</p>`);
+  card.querySelectorAll(".sw").forEach(b => b.addEventListener("click", () => {
+    settings[b.dataset.k] = !settings[b.dataset.k]; LS.set("settings", settings); b.classList.toggle("on");
+  }));
+}
+
+$("bPlay").addEventListener("click", () => {
+  if (game && !game.done && game.res.length > 0){
+    openSheet(`<h2>Start over?</h2><p>You have a game in progress at <b>${START + game.res.length}</b> with <b>${sum(game.res)}</b> points.</p>
+      <div class="row2" style="margin-top:16px"><button class="btn" data-close>Keep it</button><button class="btn primary" id="bNew" style="font-size:17px">New game</button></div>`);
+    $("bNew").addEventListener("click", () => { closeSheet(); newGame(); });
+  } else newGame();
+});
+$("bResume").addEventListener("click", () => { renderGame(true); show("game"); });
+$("bBoard").addEventListener("click", () => openBoard());
+$("bRules").addEventListener("click", openRules);
+$("bSettings").addEventListener("click", openSettings);
+
+// ---------- confetti ----------
+function confetti(){
+  const c = document.createElement("canvas"), dpr = devicePixelRatio || 1;
+  c.style.cssText = "position:fixed;inset:0;pointer-events:none;z-index:20;width:100%;height:100%";
+  c.width = innerWidth * dpr; c.height = innerHeight * dpr; document.body.appendChild(c);
+  const x = c.getContext("2d"); x.scale(dpr, dpr);
+  const cols = ["#ff2e4d", "#19e68c", "#ffc83d", "#fff", "#3db8ff"];
+  const P = Array.from({length: 140}, () => ({x: innerWidth / 2, y: innerHeight * .3, vx: (Math.random() - .5) * 14,
+    vy: Math.random() * -14 - 4, r: Math.random() * 6 + 3, c: cols[Math.random() * 5 | 0], a: Math.random() * 6, va: (Math.random() - .5) * .4}));
+  let t = 0;
+  (function f(){
+    x.clearRect(0, 0, innerWidth, innerHeight);
+    P.forEach(p => { p.vy += .35; p.vx *= .99; p.x += p.vx; p.y += p.vy; p.a += p.va;
+      x.save(); x.translate(p.x, p.y); x.rotate(p.a); x.fillStyle = p.c; x.fillRect(-p.r / 2, -p.r / 4, p.r, p.r / 2); x.restore(); });
+    if (++t < 160) requestAnimationFrame(f); else c.remove();
+  })();
+}
+
+// stop iOS double-tap zoom / pinch
+document.addEventListener("gesturestart", e => e.preventDefault());
+let lastTouch = 0;
+document.addEventListener("touchend", e => { const n = Date.now(); if (n - lastTouch < 300 && !e.target.closest("input")) e.preventDefault(); lastTouch = n; }, {passive: false});
+
+// boot
+if (game && game.done && game.saved) game = null;
+if (game && game.done) showEnd(true); else renderHome();
+if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js").catch(() => {});
+})();
+</script>
+</body>
+</html>
