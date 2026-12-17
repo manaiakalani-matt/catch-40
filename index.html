@@ -176,7 +176,15 @@ body::before{content:"";position:fixed;inset:-20%;pointer-events:none;opacity:.5
 .lb .sc{font-size:24px;font-weight:900;color:var(--text)}
 .lb li:first-child .sc{color:var(--gold)}
 .lb li.me{background:rgba(25,230,140,.08);border-radius:10px}
-.empty{color:var(--dim);text-align:center;padding:30px 0}
+.empty{color:var(--dim);text-align:center;padding:30px 0;line-height:1.5}
+.seg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;background:var(--panel2);border:1px solid var(--line);border-radius:14px;padding:3px;margin-bottom:8px}
+.seg button{height:38px;border-radius:11px;font-weight:800;font-size:15px;color:var(--dim)}
+.seg button.on{background:#2a2e3e;color:var(--text)}
+.seg.small button{height:30px;font-size:13px}
+.lbnote{text-align:center;color:var(--dim);font-size:12px;font-weight:600;margin-top:10px}
+.spin{display:inline-block;width:26px;height:26px;border:3px solid #2a2e3e;border-top-color:var(--green);border-radius:50%;animation:spin .8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.card.tall{height:80%}
 input.name{width:100%;height:58px;border-radius:16px;border:1px solid var(--line);background:var(--panel2);
   color:var(--text);font:inherit;font-size:20px;font-weight:800;padding:0 16px;outline:none;-webkit-user-select:text;user-select:text}
 input.name:focus{border-color:var(--green)}
@@ -408,28 +416,62 @@ function showEnd(quiet){
 
 function renderSaveArea(){
   const a = $("saveArea");
-  if (game.saved){ a.innerHTML = '<div class="saved">✓ Saved to leaderboard</div>'; return; }
+  if (game.saved){
+    const msg = game.rank ? `✓ Saved · <b>#${game.rank}</b> in the world` : game.queued ? "✓ Saved · posts to world when online" : "✓ Saved on this phone";
+    a.innerHTML = `<div class="saved">${msg}</div>`; return; }
   a.innerHTML = '<button class="btn go" id="bSave" style="width:100%">🏆 Save score</button>';
   $("bSave").addEventListener("click", openSave);
 }
 
+// ---------- online leaderboard ----------
+const API = "https://catch40-scores.mattsdarts.workers.dev";
+const device = LS.get("device", null) || (() => { const d = Math.random().toString(36).slice(2) + Date.now().toString(36); LS.set("device", d); return d; })();
+let pending = LS.get("pending", []);   // posts that failed (offline) - retried later
+async function postScore(entry){
+  const r = await fetch(API + "/scores", {method: "POST", headers: {"Content-Type": "application/json"},
+    body: JSON.stringify({name: entry.name, res: entry.res, game_id: String(entry.id), device})});
+  if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || "HTTP " + r.status);
+  return r.json();
+}
+async function flushPending(){
+  if (!pending.length || !navigator.onLine) return;
+  const left = [];
+  for (const e of pending){
+    try { const j = await postScore(e); const s = scores.find(x => x.id === e.id); if (s){ s.rank = j.rank; LS.set("scores", scores); } }
+    catch(err){ if (!/Invalid|Missing/.test(err.message)) left.push(e); }
+  }
+  pending = left; LS.set("pending", pending);
+}
+window.addEventListener("online", flushPending);
+
 function openSave(){
   const last = LS.get("lastName", "");
+  let world = LS.get("postWorld", true);
   openSheet(`<h2>Save score <button class="x" data-close>✕</button></h2>
     <p style="margin-bottom:12px">${sum(game.res)} points. Who threw it?</p>
     <input class="name" id="nm" maxlength="16" placeholder="Your name" value="${esc(last)}" autocomplete="off" autocapitalize="words" enterkeyhint="done">
-    <button class="btn go" id="bSaveGo" style="width:100%;margin-top:12px">Save</button>`, true);
+    <div class="toggle" style="border:0;padding:12px 2px 2px">🌍 Post to world leaderboard <button class="sw ${world ? "on" : ""}" id="swWorld"></button></div>
+    <button class="btn go" id="bSaveGo" style="width:100%;margin-top:10px">Save</button>`, true);
   const nm = $("nm");
+  $("swWorld").addEventListener("click", e => { world = !world; LS.set("postWorld", world); e.currentTarget.classList.toggle("on", world); });
   setTimeout(() => { nm.focus(); nm.select(); }, 250);
-  const go = () => {
+  let busy = false;
+  const go = async () => {
+    if (busy) return; busy = true;
     const name = nm.value.trim() || "Player";
     LS.set("lastName", name);
-    scores.push({name, score: sum(game.res), date: Date.now(), res: game.res.slice(), id: game.id});
+    const entry = {name, score: sum(game.res), date: Date.now(), res: game.res.slice(), id: game.id};
+    scores.push(entry);
     scores.sort((a, b) => b.score - a.score || a.date - b.date);
     scores = scores.slice(0, 50);
     LS.set("scores", scores);
-    game.saved = true; LS.set("game", game);
-    closeSheet(); renderSaveArea(); openBoard(game.id);
+    game.saved = true; game.world = world; LS.set("game", game);
+    if (world){
+      $("bSaveGo").textContent = "Posting…";
+      try { const j = await postScore(entry); entry.rank = j.rank; game.rank = j.rank; LS.set("scores", scores); LS.set("game", game); }
+      catch(err){ pending.push(entry); LS.set("pending", pending); game.queued = true; }
+    }
+    closeSheet(); renderSaveArea(); openBoard(game.id, world ? "world" : "phone");
   };
   $("bSaveGo").addEventListener("click", go);
   nm.addEventListener("keydown", e => { if (e.key === "Enter"){ e.preventDefault(); go(); } });
@@ -446,19 +488,57 @@ function closeSheet(){ sheet.classList.remove("on"); document.activeElement && d
 sheet.addEventListener("click", e => { if (e.target === sheet) closeSheet(); });
 const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 
-function openBoard(hl){
-  const rows = scores.slice(0, 20).map((s, i) =>
-    `<li class="${s.id === hl ? "me" : ""}"><span class="r">${i + 1}</span>
-     <span><div class="nm">${esc(s.name)}</div><div class="dt">${fmtDate(s.date)} · ${s.res.filter(d => d === 2).length} two-darters</div></span>
-     <span class="sc num">${s.score}</span></li>`).join("");
+let boardTab = "world", boardPeriod = "all";
+function openBoard(hl, tab){
+  if (tab) boardTab = tab;
   openSheet(`<h2>🏆 Leaderboard <button class="x" data-close>✕</button></h2>
-    <div class="body">${rows ? `<ul class="lb">${rows}</ul>` : '<div class="empty">No saved scores yet.<br>Finish a game and hit <b>Save score</b>.</div>'}</div>
-    ${scores.length ? '<button class="btn" id="bClear" style="margin-top:12px;height:46px;font-size:14px;color:var(--dim)">Clear leaderboard</button>' : ""}`);
-  const c = $("bClear");
-  if (c) c.addEventListener("click", () => {
-    if (c.dataset.sure){ scores = []; LS.set("scores", scores); closeSheet(); renderHome(); }
-    else { c.dataset.sure = 1; c.textContent = "Tap again to delete all scores"; c.style.color = "var(--red)"; }
-  });
+    <div class="seg" id="segTab"><button data-v="world">🌍 World</button><button data-v="phone">📱 This phone</button></div>
+    <div class="seg small" id="segPer"><button data-v="week">7 days</button><button data-v="month">30 days</button><button data-v="all">All time</button></div>
+    <div class="body" id="lbBody"></div><div id="lbFoot"></div>`);
+  const segs = () => {
+    card.querySelectorAll("#segTab button").forEach(b => b.classList.toggle("on", b.dataset.v === boardTab));
+    card.querySelectorAll("#segPer button").forEach(b => b.classList.toggle("on", b.dataset.v === boardPeriod));
+    $("segPer").style.display = boardTab === "world" ? "" : "none";
+  };
+  card.querySelectorAll("#segTab button").forEach(b => b.addEventListener("click", () => { boardTab = b.dataset.v; segs(); fill(); }));
+  card.querySelectorAll("#segPer button").forEach(b => b.addEventListener("click", () => { boardPeriod = b.dataset.v; segs(); fill(); }));
+  const row = (s, i, me) => `<li class="${me ? "me" : ""}"><span class="r">${i + 1}</span>
+     <span><div class="nm">${esc(s.name)}</div><div class="dt">${fmtDate(s.date)} · ${s.two} two-darter${s.two === 1 ? "" : "s"}</div></span>
+     <span class="sc num">${s.score}</span></li>`;
+  let token = 0;
+  async function fill(){
+    const body = $("lbBody"), foot = $("lbFoot"), t = ++token;
+    foot.innerHTML = "";
+    if (boardTab === "phone"){
+      const rows = scores.slice(0, 20).map((s, i) => row({name: s.name, score: s.score, date: s.date, two: s.res.filter(d => d === 2).length}, i, s.id === hl)).join("");
+      body.innerHTML = rows ? `<ul class="lb">${rows}</ul>` : '<div class="empty">No saved scores yet.<br>Finish a game and hit <b>Save score</b>.</div>';
+      if (scores.length){
+        foot.innerHTML = '<button class="btn" id="bClear" style="margin-top:12px;height:46px;font-size:14px;color:var(--dim);width:100%">Clear this phone\'s scores</button>';
+        const c = $("bClear");
+        c.addEventListener("click", () => {
+          if (c.dataset.sure){ scores = []; LS.set("scores", scores); closeSheet(); renderHome(); }
+          else { c.dataset.sure = 1; c.textContent = "Tap again to delete (world scores stay)"; c.style.color = "var(--red)"; }
+        });
+      }
+      return;
+    }
+    body.innerHTML = '<div class="empty"><span class="spin"></span></div>';
+    await flushPending();
+    try {
+      const r = await fetch(`${API}/scores?period=${boardPeriod}&limit=50`);
+      if (!r.ok) throw 0;
+      const j = await r.json();
+      if (t !== token) return;
+      const rows = j.scores.map((s, i) => row({name: s.name, score: s.score, date: s.created_at, two: s.two}, i, s.game_id === String(hl) || (!hl && s.device === device))).join("");
+      body.innerHTML = rows ? `<ul class="lb">${rows}</ul>` : '<div class="empty">No scores here yet.<br>Be the first on the board.</div>';
+      foot.innerHTML = `<div class="lbnote">${j.total} score${j.total === 1 ? "" : "s"} posted · yours are highlighted</div>`;
+      const me = body.querySelector(".me"); if (me) me.scrollIntoView({block: "center"});
+    } catch(e){
+      if (t !== token) return;
+      body.innerHTML = `<div class="empty">Can't reach the world leaderboard.<br>Check your connection.${pending.length ? `<br><br>${pending.length} score${pending.length === 1 ? "" : "s"} will post when you're back online.` : ""}</div>`;
+    }
+  }
+  segs(); fill();
 }
 
 function openRules(){
@@ -524,6 +604,7 @@ document.addEventListener("touchend", e => { const n = Date.now(); if (n - lastT
 // boot
 if (game && game.done && game.saved) game = null;
 if (game && game.done) showEnd(true); else renderHome();
+flushPending();
 if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js").catch(() => {});
 })();
 </script>

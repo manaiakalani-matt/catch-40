@@ -1,0 +1,8 @@
+name = "catch40-scores"
+main = "src/index.js"
+compatibility_date = "2025-11-01"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "catch40-scores"
+database_id = "f2f901cf-c724-4137-bf8a-f849af4dbd9c"
